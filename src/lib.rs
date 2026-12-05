@@ -1,22 +1,24 @@
 //! pbb – Partial Byte Buffer.
 //!
-//! A Rust library for efficient writing and reading on a byte buffer, with support for bit-level length of data.
+//! A Rust library for efficient storing in a byte buffer by supporting sub-byte bit length read and write.
+//!
+//! # Features
 //! 
-//! The library provides methods to write and read integers and floating-point numbers with sub-byte bit lengths, allowing for compact storage of data for only the bits you need.
-//! Integers can be written with a specified number of bits (1-64), and floating-point numbers can be written with custom exponent (1-11) and mantissa (1-52) sizes.
-//!
-//! # Features at compilation
-//!
+//! - Methods to write and read integers and floating-point numbers at only the bits you need.
+//! 
+//! Example:
+//! pub fn write_intxx(&mut self, byte: i8, bits: u8)
+//! pub fn read_intxx(&mut self, bits: u8) -> i8
+//! pub fn read_uintxx(&mut self, bits: u8) -> u8
+//! pub fn write_float(&mut self, value: f32, exp_bits: u8, mant_bits: u8)
+//! pub fn read_float(&mut self, exp_bits: u8, mant_bits: u8) -> f32
+//! 
 //! - Buffer capacity expansion strategies: choose how the buffer grows when capacity is exceeded.
-//!     - `capexp_1_5` (default): grow by 1.5×.
-//!     - `capexp_2`: grow by 2× for more aggressive expansion.
 //!
 //! Example: Enable `capexp_2` in your Cargo.toml:
 //!
-//! ```toml
 //! [dependencies]
 //! pbb = { version = "0.1", features = ["capexp_2"] }
-//! ```
 
 #[derive(Clone, Debug)]
 
@@ -41,6 +43,11 @@ const CAPACITY_EXPANSION_FLAG: CapacityExpansionFlag = CapacityExpansionFlag::Do
 /// | Padded zero bits (optional) | Sign bit | Exponent bits | Mantissa bits |
 /// --------------------------------------------------------------------------
 ///
+/// Example: IEEE 754 single precision floating point
+/// ------------------------------------------------------------------------
+/// | 0 Padded zero bits | 1 Sign bit | 8 Exponent bits | 23 Mantissa bits |
+/// ------------------------------------------------------------------------
+///
 /// The exponent's value will be decoded from the source's exponent and represented by using the bias of destination's exponent.
 ///
 /// The mantissa is truncated at least significant bits, or zero-padded to fit the destination mantissa length.
@@ -49,9 +56,7 @@ const CAPACITY_EXPANSION_FLAG: CapacityExpansionFlag = CapacityExpansionFlag::Do
 ///
 /// # Arguments
 ///
-/// * `src` - Binary presentation of the floating point number given as an 64-bit unsigned integer.
-///
-/// This number has `src_exp_bits` bits of exponent, `src_mant_bits` bits of mantissa, 1 sign bit, and is padded with zeros for any unused bits.
+/// * `src` - Binary presentation of the floating point number given as a 64-bit unsigned integer.
 /// * `src_exp_bits` - Number of exponent bits of the source.
 /// * `src_mant_bits` - Number of mantissa bits of the source.
 /// * `dst_exp_bits` - Number of exponent bits of the result.
@@ -59,7 +64,7 @@ const CAPACITY_EXPANSION_FLAG: CapacityExpansionFlag = CapacityExpansionFlag::Do
 ///
 /// # Returns
 ///
-/// The resized floating point number as an 64-bit unsigned integer.
+/// The resized floating point number as a 64-bit unsigned integer.
 pub fn flr_resize_float_long(
     src: u64,
     src_exp_bits: u8,
@@ -67,7 +72,6 @@ pub fn flr_resize_float_long(
     dst_exp_bits: u8,
     dst_mant_bits: u8,
 ) -> u64 {
-    // println!("Resizing float long: src={:X}, src_exp_bits={}, src_mant_bits={}, dst_exp_bits={}, dst_mant_bits={}", src, src_exp_bits, src_mant_bits, dst_exp_bits, dst_mant_bits);
     if src_exp_bits == 0 || src_mant_bits == 0 || dst_exp_bits == 0 || dst_mant_bits == 0 
         || src_exp_bits + src_mant_bits > 63 || dst_exp_bits + dst_mant_bits > 63 {
         return 0;
@@ -107,7 +111,7 @@ pub fn flr_resize_float_long(
     (((dst_sign << dst_exp_bits) | dst_exponent) << dst_mant_bits) | dst_mant
 }
 
-/// A convenience wrapper of flr_resize_float_long that accepts double instead of 64-bit unsigned integer.
+/// A convenience wrapper of flr_resize_float_long that accepts a double instead of a 64-bit unsigned integer.
 pub fn flr_resize_float_double(
     src: f64,
     src_exp_bits: u8,
@@ -115,11 +119,10 @@ pub fn flr_resize_float_double(
     dst_exp_bits: u8,
     dst_mant_bits: u8,
 ) -> u64 {
-    // println!("Resizing float: src={}, src_exp_bits={}, src_mant_bits={}, dst_exp_bits={}, dst_mant_bits={}", src, src_exp_bits, src_mant_bits, dst_exp_bits, dst_mant_bits);
     flr_resize_float_long(src.to_bits(), src_exp_bits, src_mant_bits, dst_exp_bits, dst_mant_bits)
 }
 
-/// A convenience wrapper of flr_resize_float_long that accepts float instead of 64-bit unsigned integer.
+/// A convenience wrapper of flr_resize_float_long that accepts a float instead of a 64-bit unsigned integer.
 pub fn flr_resize_float_single(
     src: f32,
     src_exp_bits: u8,
@@ -140,8 +143,8 @@ pub fn flr_resize_float_single(
 /// # Arguments
 ///
 /// * `src` - The integer value in its binary representation as a 64-bit unsigned integer.
-/// * `src_bits` - Number of bits in the source integer (including sign bit).
-/// * `dst_bits` - Number of bits in the destination integer (including sign bit).
+/// * `src_bits` - Bit length of the source (including sign bit).
+/// * `dst_bits` - Bit length of the result (including sign bit).
 ///
 /// # Returns
 ///
